@@ -46,6 +46,7 @@ secrets-app = { version = "0.16", features = ["apdu-dispatch", "ctaphid"], optio
 opcard = { version = "1.11", features = ["apdu-dispatch", "delog", "rsa2048-gen", "rsa4096"], optional = true }
 piv-authenticator = { version = "0.7.1", features = ["apdu-dispatch", "delog", "rsa"], optional = true }
 provisioner-app = { path = "../provisioner-app", optional = true }
+midnight-app = { path = "../midnight-app", optional = true }
 
 [dev-dependencies]
 cbor-smol = "0.5"

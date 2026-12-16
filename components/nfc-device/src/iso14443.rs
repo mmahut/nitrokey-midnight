@@ -6,7 +6,7 @@ use heapless::Vec;
 
 use crate::traits::nfc;
 
-const WTX_CYCLE_MS: u32 = 32;
+const WTX_CYCLE_MS: u32 = 20;
 
 pub enum SourceError {
     NoActivity,
@@ -141,13 +141,12 @@ where
 
     fn send_wtx(&mut self) {
         // Rule 9. The PICC is allowed to send an S(WTX) block instead of an I-block or an R(ACK) block.
-        match self.cid {
-            Some(cid) => {
-                self.device.send(&[0xfa, cid, 0x01]).ok();
-            }
-            _ => {
-                self.device.send(&[0xf2, 0x01]).ok();
-            }
+        let frame: &[u8] = match self.cid {
+            Some(cid) => &[0xfa, cid, 0x01],
+            None => &[0xf2, 0x01],
+        };
+        if self.device.send(frame).is_err() {
+            self.device.send(frame).ok();
         }
     }
     // IBlock(BlockNum, Nad, Cid, Chaining, ),
@@ -367,6 +366,16 @@ where
         self.interchange.state() == interchange::State::Responded
     }
 
+    /// Returns `true` while an APDU is in flight with the application and WTX must stay armed.
+    pub fn is_busy(&self) -> bool {
+        matches!(
+            self.interchange.state(),
+            interchange::State::Requested
+                | interchange::State::BuildingResponse
+                | interchange::State::Responded
+        )
+    }
+
     pub fn poll(&mut self) -> Iso14443Status {
         if interchange::State::Responded == self.interchange.state() {
             // important to wait on wtx reply from the reader.
@@ -416,8 +425,11 @@ where
 
     pub fn poll_wait_extensions(&mut self) -> Iso14443Status {
         if self.wtx_requested {
-            info!("warning: still awaiting wtx response.");
-            return Iso14443Status::ReceivedData(Milliseconds(WTX_CYCLE_MS));
+            let _ = self.check_for_apdu();
+            if self.wtx_requested {
+                info!("warning: still awaiting wtx response.");
+                return Iso14443Status::ReceivedData(Milliseconds(WTX_CYCLE_MS));
+            }
         }
 
         match self.interchange.state() {

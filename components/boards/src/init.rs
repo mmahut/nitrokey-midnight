@@ -4,7 +4,9 @@ use apdu_dispatch::{
 };
 #[cfg(any(feature = "trussed-auth", feature = "se050"))]
 use apps::AUTH_LOCATION;
-use apps::{AdminData, ClientBuilder, Data, Dispatch, Endpoints, FidoData, InitStatus};
+#[cfg(feature = "fido")]
+use apps::FidoData;
+use apps::{AdminData, ClientBuilder, Data, Dispatch, Endpoints, InitStatus};
 
 use ctaphid_dispatch::Channel as CtapChannel;
 #[cfg(not(feature = "no-delog"))]
@@ -217,6 +219,7 @@ pub fn init_apps<B: Board>(
     };
     let data = Data {
         admin,
+        #[cfg(feature = "fido")]
         fido: FidoData {
             has_nfc: B::HAS_NFC,
             max_message_size: CTAPHID_MESSAGE_SIZE,

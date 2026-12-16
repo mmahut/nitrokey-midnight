@@ -341,6 +341,8 @@ type OpcardApp<R> = opcard::Card<Client<R>>;
 type PivApp<R> = piv_authenticator::Authenticator<Client<R>>;
 #[cfg(feature = "provisioner-app")]
 type ProvisionerApp<R> = provisioner_app::Provisioner<<R as Runner>::Store, Client<R>>;
+#[cfg(feature = "midnight-app")]
+type MidnightApp<R> = midnight_app::App<Client<R>>;
 
 #[repr(u8)]
 pub enum CustomStatus {
@@ -383,6 +385,8 @@ pub struct Apps<R: Runner> {
     piv: Option<PivApp<R>>,
     #[cfg(feature = "provisioner-app")]
     provisioner: ProvisionerApp<R>,
+    #[cfg(feature = "midnight-app")]
+    midnight: Option<MidnightApp<R>>,
 }
 
 const CLIENT_COUNT: usize = const {
@@ -393,6 +397,7 @@ const CLIENT_COUNT: usize = const {
         cfg!(feature = "piv-authenticator"),
         cfg!(feature = "provisioner-app"),
         cfg!(feature = "secrets-app"),
+        cfg!(feature = "midnight-app"),
     ];
 
     let mut n = 0;
@@ -553,10 +558,15 @@ impl<R: Runner> Apps<R> {
         #[cfg(feature = "provisioner-app")]
         let provisioner = App::new(runner, client_builder, provisioner, &());
 
+        #[cfg(feature = "midnight-app")]
+        let midnight = migrated_successfully.then(|| App::new(runner, client_builder, (), &()));
+
         Self {
             #[cfg(feature = "fido-authenticator")]
             fido,
-            #[cfg(feature = "ndef-app")]
+            #[cfg(all(feature = "ndef-app", feature = "midnight-app"))]
+            ndef: NdefApp::with_ndef(&NdefApp::MIDNIGHT_NDEF),
+            #[cfg(all(feature = "ndef-app", not(feature = "midnight-app")))]
             ndef: NdefApp::new(),
             #[cfg(feature = "secrets-app")]
             oath,
@@ -566,6 +576,8 @@ impl<R: Runner> Apps<R> {
             piv,
             #[cfg(feature = "provisioner-app")]
             provisioner,
+            #[cfg(feature = "midnight-app")]
+            midnight,
             admin,
         }
     }
@@ -689,7 +701,7 @@ impl<R: Runner> Apps<R> {
     where
         F: FnOnce(&mut [&mut dyn ApduApp]) -> T,
     {
-        let mut apps: Vec<&mut dyn ApduApp, 7> = Default::default();
+        let mut apps: Vec<&mut dyn ApduApp, 8> = Default::default();
 
         // App 1: ndef
         #[cfg(feature = "ndef-app")]
@@ -726,6 +738,12 @@ impl<R: Runner> Apps<R> {
         #[cfg(feature = "provisioner-app")]
         apps.push(&mut self.provisioner).ok().unwrap();
 
+        // App 8: midnight
+        #[cfg(feature = "midnight-app")]
+        if let Some(midnight) = self.midnight.as_mut() {
+            apps.push(midnight).ok().unwrap();
+        }
+
         f(&mut apps)
     }
 
@@ -733,7 +751,7 @@ impl<R: Runner> Apps<R> {
     where
         F: FnOnce(&mut [&mut dyn CtaphidApp<'static>]) -> T,
     {
-        let mut apps: Vec<&mut dyn CtaphidApp<'static>, 4> = Default::default();
+        let mut apps: Vec<&mut dyn CtaphidApp<'static>, 5> = Default::default();
 
         #[cfg(feature = "fido-authenticator")]
         if let Some(fido) = self.fido.as_mut() {
@@ -752,6 +770,12 @@ impl<R: Runner> Apps<R> {
         // App 4: provisioner
         #[cfg(feature = "provisioner-app")]
         apps.push(&mut self.provisioner).ok().unwrap();
+
+        // App 5: midnight
+        #[cfg(feature = "midnight-app")]
+        if let Some(midnight) = self.midnight.as_mut() {
+            apps.push(midnight).ok().unwrap();
+        }
 
         f(&mut apps)
     }
@@ -1191,6 +1215,32 @@ impl<R: Runner> App<R> for ProvisionerApp<R> {
     fn interrupt() -> Option<&'static InterruptFlag> {
         static INTERRUPT: InterruptFlag = InterruptFlag::new();
         Some(&INTERRUPT)
+    }
+}
+
+#[cfg(feature = "midnight-app")]
+impl<R: Runner> App<R> for MidnightApp<R> {
+    const CLIENT_ID: &'static Path = path!("midnight");
+
+    type Data = ();
+    type Config = ();
+
+    fn with_client(_runner: &R, trussed: Client<R>, _: (), _: &()) -> Self {
+        Self::new(trussed, Default::default())
+    }
+
+    fn channel() -> &'static TrussedChannel {
+        static CHANNEL: TrussedChannel = TrussedChannel::new();
+        &CHANNEL
+    }
+
+    fn interrupt() -> Option<&'static InterruptFlag> {
+        static INTERRUPT: InterruptFlag = InterruptFlag::new();
+        Some(&INTERRUPT)
+    }
+
+    fn backends(_runner: &R, _: &()) -> &'static [BackendId<Backend>] {
+        &[BackendId::Core]
     }
 }
 

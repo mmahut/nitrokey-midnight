@@ -168,11 +168,11 @@ pub fn is_field_present<I2C: I2CBus>(i2c: &mut I2C) -> bool {
         offset: 0,
         packet: [0; 256],
     };
-    for _ in 0..3 {
+    for _ in 0..10 {
         let Ok(status) = device.read_register::<NfcStatus>() else {
             continue;
         };
-        return status.nfc_rx();
+        return status.nfc_rx() || status.nfc_tx() || (status.0 & 0xF0) != 0;
     }
     false
 }
@@ -196,6 +196,9 @@ where
         (self.i2c, self.irq, self.timer)
     }
     pub fn read_fifo(&mut self, count: u8) -> Result<(), I2C::BusError> {
+        if self.offset + count as usize > self.packet.len() {
+            self.offset = 0;
+        }
         let buf: &mut [u8] = &mut self.packet[self.offset..][..count as usize];
         self.i2c
             .write_read(ADDRESS, &FifoAccess::ADDRESS.to_be_bytes(), buf)?;
@@ -349,18 +352,22 @@ where
     }
 
     fn send_packet(&mut self, buf: &[u8]) -> Result<Result<(), NfcError>, I2C::BusError> {
-        // FIFO size is 32 bytes, but wait_for_transmissions waits for the waterlevel to trigger, which is at 8 bytes
-        // So we only send 24 bytes at a time after the first transmission
+        // FIFO size is 32 bytes. Top up in 6-byte chunks once <= 26 bytes remain so
+        // even at 100 kHz I2C (~810 us per write) refills stay well ahead of 106 kbps RF drain (~2,210 us).
         let (first_chunk, rem) = buf.split_at_checked(32).unwrap_or((buf, &[]));
         self.write_fifo(first_chunk)?;
         self.write_register(NfcTxen::new(NfcTxenValue::SendBackData))?;
-        let chunks = rem.chunks(24);
-        for chunk in chunks {
-            'this_chunk: loop {
-                if self.read_register::<FifoWordCnt>()?.fifo_wordcnt() <= 8 {
+        for chunk in rem.chunks(6) {
+            let mut refilled = false;
+            for _ in 0..5_000 {
+                if self.read_register::<FifoWordCnt>()?.fifo_wordcnt() <= 26 {
                     self.write_fifo(chunk)?;
-                    break 'this_chunk;
+                    refilled = true;
+                    break;
                 }
+            }
+            if !refilled {
+                return Ok(Err(NfcError::NoActivity));
             }
         }
 
@@ -608,6 +615,6 @@ where
     }
 
     fn frame_size(&self) -> usize {
-        self.current_frame_size
+        self.current_frame_size.min(32)
     }
 }

@@ -3,6 +3,7 @@ use heapless::VecView;
 use iso7816::{Instruction, Status};
 
 pub struct App<'a> {
+    ndef: &'a [u8],
     reader: &'a [u8],
 }
 
@@ -27,10 +28,23 @@ impl<'a> App<'a> {
         0x2f, /* nitrokey.com/ */
     ];
 
+    /// midnight: NDEF URI record for Universal Link auto-launch (`https://nighthsm.io/nfc`).
+    pub const MIDNIGHT_NDEF: [u8; 22] = [
+        0x00, 0x14, /* two-byte length: 20 bytes */
+        0xd1, /* TNF: well-known + MB|ME|SR */
+        0x01, /* payload type length: 1 */
+        0x10, /* payload data length: 16 */
+        0x55, /* payload type: U = URI */
+        0x04, /* prefix: https:// */
+        b'n', b'i', b'g', b'h', b't', b'h', b's', b'm', b'.', b'i', b'o', b'/', b'n', b'f', b'c',
+    ];
+
     pub fn new() -> App<'a> {
-        App {
-            reader: &Self::NDEF,
-        }
+        Self::with_ndef(&Self::NDEF)
+    }
+
+    pub fn with_ndef(ndef: &'a [u8]) -> App<'a> {
+        App { ndef, reader: ndef }
     }
 }
 
@@ -76,7 +90,7 @@ impl apdu_app::App for App<'_> {
                     self.reader = &Self::CAPABILITY_CONTAINER;
                     Ok(())
                 } else if payload.starts_with(&[0xE1u8, 0x04]) {
-                    self.reader = &Self::NDEF;
+                    self.reader = self.ndef;
                     Ok(())
                 } else {
                     Err(Status::NotFound)

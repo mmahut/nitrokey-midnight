@@ -5,7 +5,7 @@ version.workspace = true
 
 [dependencies]
 apdu-dispatch.workspace = true
-apps = { path = "../apps", features = ["fido-authenticator"] }
+apps = { path = "../apps" }
 cortex-m = "0.7"
 cortex-m-rtic = "1.0"
 cortex-m-rt = "0.7.5"
@@ -62,6 +62,10 @@ trussed-manage = "0.3.0"
 littlefs2-core = { version = "0.1", features = ["debug-error"] }
 
 [features]
+default = ["fido"]
+# midnight: FIDO is optional so that the Midnight image can leave it out
+fido = ["apps/fido-authenticator"]
+
 board-nk3am = ["soc-nrf52", "lfs-backup", "se05x/embedded-hal-v0.2.7"]
 board-nk3xn = ["soc-lpc55", "fm11nc08", "fm11nt08c", "utils/storage", "se05x/embedded-hal-v0.2.7"]
 board-nkpk = ["board-nk3am", "utils/storage"]

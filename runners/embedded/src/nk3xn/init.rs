@@ -294,13 +294,25 @@ impl Stage0 {
                     &mut iocon,
                     hal::time::Hertz::try_from(100u32.kHz()).unwrap(),
                 );
-                nfc_use.is_passive = nfc::detect_field_with_new_chip(&mut i2c);
+                cortex_m::asm::delay(48_000);
+                // ISO-14443-3 readers hold an unmodulated RF carrier for >= 5 ms before
+                // sending REQA; NfcStatus is 0x00 during that guard time. Poll across
+                // ~20 ms (each 100 kHz I2C read + delay is ~0.8 ms) so passive boots
+                // catch REQA reliably while USB boots still safely return false.
+                nfc_use.is_passive = false;
+                for _ in 0..25 {
+                    if nfc::detect_field_with_new_chip(&mut i2c) {
+                        nfc_use.is_passive = true;
+                        break;
+                    }
+                    cortex_m::asm::delay(12_000);
+                }
                 if nfc_use.is_passive {
                     let (i2c_raw, pins) = i2c.release();
                     i2c = hal::I2cMaster::new(
                         i2c_raw,
                         pins,
-                        hal::time::Hertz::try_from(1_000u32.kHz()).unwrap(),
+                        hal::time::Hertz::try_from(400u32.kHz()).unwrap(),
                     );
                 }
                 Some(i2c)
@@ -568,7 +580,7 @@ impl Stage2 {
 
         let (i2c, irq, timer) = nfc.close();
         self.nfc_use.nfc_irq = Some(irq);
-        (i2c, timer)
+        (i2c.into_inner(), timer)
     }
 
     fn setup_fm11nt08c(
@@ -642,11 +654,14 @@ impl Stage2 {
     /// Disable all peripherals to reduce power draw
     fn periherals_to_reduce_power_draw(mut self) -> Self {
         // Gate off unused peripheral clocks
+        let disable_wwdt = self.wwdt.is_none();
+        let is_r1 = matches!(self.nfc_use.revision, Revision::R1);
         let syscon = self.peripherals.syscon.release();
         syscon.ahbclkctrl0.modify(|_, w| {
-            w.wwdt()
-                .disable() // watchdog not used in NFC
-                .rtc()
+            if disable_wwdt {
+                w.wwdt().disable(); // watchdog not used in R1 NFC
+            }
+            w.rtc()
                 .disable() // RTC not used
                 .crcgen()
                 .disable() // CRC engine not used
@@ -694,6 +709,9 @@ impl Stage2 {
                 .disable()
         });
         syscon.ahbclkctrl2.modify(|_, w| {
+            if is_r1 {
+                w.plulut().disable().puf().disable();
+            }
             w.dma1()
                 .disable()
                 .comp()
@@ -716,12 +734,8 @@ impl Stage2 {
                 .disable() // AES/SHA not used
                 .pq()
                 .disable() // math coprocessor not used
-                .plulut()
-                .disable() // PLU not used
                 .casper()
                 .disable() // crypto accelerator not used
-                .puf()
-                .disable() // PUF not used
                 // .rng()
                 // .disable() // RNG is used
                 .sysctl()
@@ -736,39 +750,41 @@ impl Stage2 {
                 .disable() // frequency measure not used
         });
 
-        // enable autoclockgating
-        syscon.autoclkgateoverride.write(|w| {
-            w.enableupdate()
-                .enable()
-                .rom()
-                .disable()
-                .ramx_ctrl()
-                .disable()
-                .ram0_ctrl()
-                .disable()
-                .ram1_ctrl()
-                .disable()
-                .ram2_ctrl()
-                .disable()
-                .ram3_ctrl()
-                .disable()
-                .ram4_ctrl()
-                .disable()
-                .sdma0()
-                .disable()
-                .sdma1()
-                .disable()
-                .sync0_apb()
-                .disable()
-                .sync1_apb()
-                .disable()
-                .syscon()
-                .disable()
-                .usb0()
-                .disable()
-                .crcgen()
-                .disable()
-        });
+        // enable autoclockgating on R1 (R2 keeps sync0_apb/sync1_apb clocks active)
+        if is_r1 {
+            syscon.autoclkgateoverride.write(|w| {
+                w.enableupdate()
+                    .enable()
+                    .rom()
+                    .disable()
+                    .ramx_ctrl()
+                    .disable()
+                    .ram0_ctrl()
+                    .disable()
+                    .ram1_ctrl()
+                    .disable()
+                    .ram2_ctrl()
+                    .disable()
+                    .ram3_ctrl()
+                    .disable()
+                    .ram4_ctrl()
+                    .disable()
+                    .sdma0()
+                    .disable()
+                    .sdma1()
+                    .disable()
+                    .sync0_apb()
+                    .disable()
+                    .sync1_apb()
+                    .disable()
+                    .syscon()
+                    .disable()
+                    .usb0()
+                    .disable()
+                    .crcgen()
+                    .disable()
+            });
+        }
 
         self.peripherals.syscon = hal::Syscon::from(syscon);
 

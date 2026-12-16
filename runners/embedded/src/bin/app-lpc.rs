@@ -330,9 +330,15 @@ mod app {
                 // info!("[");
                 let status = contactless.poll();
                 match status {
-                    nfc_device::Iso14443Status::Idle => {}
+                    nfc_device::Iso14443Status::Idle => {
+                        if !contactless.is_busy() {
+                            wait_extender.cancel().ok();
+                            cortex_m::peripheral::NVIC::unpend(Interrupt::CTIMER0);
+                        }
+                    }
                     nfc_device::Iso14443Status::ReceivedData(milliseconds) => {
                         wait_extender.cancel().ok();
+                        cortex_m::peripheral::NVIC::unpend(Interrupt::CTIMER0);
                         wait_extender.start(Microseconds::try_from(milliseconds).unwrap());
                     }
                 }
