@@ -175,6 +175,7 @@ dependencies = [
  "if_chain",
  "interchange",
  "littlefs2-core",
+ "midnight-app",
  "ndef-app",
  "opcard",
  "piv-authenticator",
@@ -2017,6 +2018,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "k256"
+version = "0.13.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f6e3919bbaa2945715f0bb6d3934a173d1e9a59ac23767fbaaef277265a7411b"
+dependencies = [
+ "cfg-if",
+ "ecdsa",
+ "elliptic-curve",
+ "sha2",
+ "signature",
+]
+
+[[package]]
 name = "lazy_static"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2205,6 +2219,25 @@ name = "memory-regions"
 version = "1.0.0"
 
 [[package]]
+name = "midnight-app"
+version = "0.1.0"
+dependencies = [
+ "apdu-app",
+ "ctaphid-app",
+ "heapless 0.9.4",
+ "heapless-bytes",
+ "hex-literal 0.4.1",
+ "hmac",
+ "iso7816",
+ "k256",
+ "littlefs2-core",
+ "sha2",
+ "trussed",
+ "trussed-core",
+ "zeroize",
+]
+
+[[package]]
 name = "minimal-lexical"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2245,6 +2278,22 @@ dependencies = [
  "interchange",
  "iso7816",
  "nb 1.1.0",
+]
+
+[[package]]
+name = "nitrokey-midnight-cli"
+version = "0.1.0"
+dependencies = [
+ "ctaphid-app",
+ "heapless-bytes",
+ "hex-literal 0.4.1",
+ "hmac",
+ "libc",
+ "midnight-app",
+ "sha2",
+ "trussed",
+ "trussed-core",
+ "zeroize",
 ]
 
 [[package]]
