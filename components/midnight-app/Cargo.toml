@@ -1,0 +1,24 @@
+[package]
+name = "midnight-app"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0 OR MIT"
+description = "Trussed app that signs Midnight unshielded transactions (BIP-340 over sha256(data))"
+
+[dependencies]
+apdu-app = "0.2"
+ctaphid-app = "0.2"
+heapless = { workspace = true }
+heapless-bytes = "0.5"
+hmac = { version = "0.12", default-features = false }
+iso7816 = "0.2"
+k256 = { version = "0.13.4", default-features = false, features = ["arithmetic", "schnorr"] }
+littlefs2-core = "0.1"
+sha2 = { version = "0.10", default-features = false }
+trussed-core = { workspace = true, features = ["crypto-client", "filesystem-client", "ui-client"] }
+zeroize = { version = "1", default-features = false }
+
+[dev-dependencies]
+hex-literal = "0.4"
+trussed = { workspace = true, features = ["virt", "crypto-client", "filesystem-client", "ui-client"] }
+trussed-core = { workspace = true }

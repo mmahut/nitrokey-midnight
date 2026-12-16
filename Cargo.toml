@@ -54,3 +54,16 @@ opt-level = 2
 
 [profile.release-thin-lto.package.salty]
 opt-level = 2
+
+# midnight: secp256k1 (k256) at opt-level = 2 so NFC signing at 48 MHz stays fast
+[profile.release.package.k256]
+opt-level = 2
+
+[profile.release-thin-lto.package.k256]
+opt-level = 2
+
+[profile.release.package.crypto-bigint]
+opt-level = 2
+
+[profile.release-thin-lto.package.crypto-bigint]
+opt-level = 2
