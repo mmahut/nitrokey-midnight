@@ -1,0 +1,26 @@
+{
+  "name": "nitrokey-midnight-wallet",
+  "version": "0.1.0",
+  "description": "Midnight wallet whose unshielded (NIGHT) key lives in a Nitrokey 3",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "status": "tsx src/status.ts",
+    "register-dust": "tsx src/register-dust.ts",
+    "transfer": "tsx src/transfer.ts",
+    "probe": "tsx src/probe.ts",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@midnight-ntwrk/midnight-js-protocol": "^5.0.1",
+    "@midnight-ntwrk/wallet-sdk": "^2.0.1",
+    "@midnightntwrk/ledger-v9": "^1.0.2",
+    "ws": "^8.23.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@types/ws": "^8.18.2",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}

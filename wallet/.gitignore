@@ -1,0 +1,4 @@
+node_modules/
+# software seed of the DUST and shielded wallets: never commit
+.wallet-seed*
+*.log
